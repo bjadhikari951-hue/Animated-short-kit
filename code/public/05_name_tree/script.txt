@@ -1,0 +1,10 @@
+[tree] In this town, everybody picks a nickname from the tree. Because if anybody says your real name, you disappear. And nobody remembers you.
+[family] My mom is Blue. My dad is Frog. My brother is Tiny.
+[hero] Me? My nickname is my real name. I'm the only kid in town who still knows it.
+[lonely] So nobody says it. Nobody says anything to me. Kids step off the sidewalk when I come by.
+[grandpa] Grandpa says, "The tree only takes the names it knows."
+[morning] Then one morning, the tree started taking kids anyway. First Maya. Then Sam. Then Nina.
+[vanish] One by one. Even the quiet ones. It had heard their names. In their parents' whispers.
+[walkup] So I walked up to the tree, and I said my own name out loud.
+[say] It was the one name the tree never got.
+[end] The tree disappeared. And now I can say my own name. I'm the only one who ever could.
