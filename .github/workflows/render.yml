@@ -44,7 +44,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 360
     defaults:
       run:
         working-directory: code
@@ -95,7 +95,7 @@ jobs:
           F="out/${VIDEO}_${V}_${LOOK}_${SUF}.mp4"
           echo "Rendering $F (composition $COMP, look $LOOK)..."
           REMOTION_LOOK="$LOOK" npx remotion render src/index.ts "$COMP" "$F" \
-            --codec h264 --crf 18 --timeout=240000 --concurrency=2
+            --codec h264 --crf 18 --timeout=240000 --concurrency=4
           ls -lh out/
 
       - name: Upload result
