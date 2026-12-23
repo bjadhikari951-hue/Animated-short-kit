@@ -209,10 +209,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
 
+      # NOTE: artifact paths are relative to the repository root, not the job's
+      # working-directory (code/), so this lands in code/parts.
       - uses: actions/download-artifact@v4
         with:
           pattern: chunk-*
-          path: parts
+          path: code/parts
           merge-multiple: true
 
       - name: Join chunks and mix the audio
@@ -224,13 +226,16 @@ jobs:
           Q="${{ inputs.quality }}"
           F="out/${VIDEO}_${V}_${LOOK}_${SUF}_${Q}.mp4"
           mkdir -p out
-          ls -lh parts/
+          echo "--- downloaded files ---"
+          find parts -type f | sort
           : > parts/list.txt
           for i in $(seq 0 $(( CHUNKS - 1 ))); do
             P="parts/part_${SUF}_${i}.mp4"
-            if [ ! -f "$P" ]; then echo "MISSING chunk $i ($P)"; exit 1; fi
+            if [ ! -f "$P" ]; then P=$(find parts -name "part_${SUF}_${i}.mp4" | head -1); fi
+            if [ -z "$P" ] || [ ! -f "$P" ]; then echo "MISSING chunk $i (part_${SUF}_${i}.mp4)"; exit 1; fi
             echo "file '$PWD/$P'" >> parts/list.txt
           done
+          echo "--- concat list ---"
           cat parts/list.txt
           AF="public/${VIDEO}/voice.mp3"
           BF="public/${VIDEO}/bed.mp3"
