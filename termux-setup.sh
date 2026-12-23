@@ -11,9 +11,12 @@ proot-distro login --termux-home ubuntu -- bash -s <<'EOF'
 set -e
 apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl ffmpeg python3 python3-numpy git \
-  libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
-  libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 \
-  libpango-1.0-0 libcairo2 libatspi2.0-0
+  libnss3 libnspr4 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+  libgbm1 libpango-1.0-0 libcairo2
+# Ubuntu 24.04 renamed these with a t64 suffix; 22.04 uses the old names. Try both.
+for p in libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libasound2t64 libatspi2.0-0t64; do
+  apt-get install -y --no-install-recommends "$p" 2>/dev/null || apt-get install -y --no-install-recommends "${p%t64}"
+done
 # Node.js 22 LTS (Ubuntu's own nodejs package is too old)
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt-get install -y nodejs
@@ -22,5 +25,5 @@ cd ~/animated-shorts-kit/code
 test -d src/videos || { echo "Kit not found at ~/animated-shorts-kit - unzip the kit zip in your Termux home first."; exit 1; }
 npm install
 npx remotion browser ensure
-echo "SETUP DONE. Next: ./termux-render.sh 03_roblox_10s lite preview still"
+echo "SETUP DONE. Next: ./termux-render.sh 05_name_tree lite preview still"
 EOF

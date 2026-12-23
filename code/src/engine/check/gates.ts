@@ -10,12 +10,22 @@
 //   FGBLOCK   a non-subject in the foreground covering the subject
 // Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT, SIGN, MISS
 import * as THREE from 'three';
+import path from 'path';
 import {TOTAL} from '../core/clock';
 import {stage, velocities} from '../core/staging';
 import {camAt, applyCam, oldF, charPts, ASPECT} from '../camera/camera';
 import {check} from './check_framing';
 import {logic} from './check_logic';
 import {GATE_WAIVERS} from '@story/solids';
+import {robloxCheck} from './check_roblox';
+
+// the video folder this check is running for (npm run gates sets VIDEO=...)
+function ctxVideoDir(): string {
+  const id = process.env.VIDEO;
+  if (id) return path.join(process.cwd(), 'src/videos', id);
+  // fall back to the folder the tsconfig lives in
+  return path.dirname(process.env.TSCONFIG_PATH || path.join(process.cwd(), 'src/videos', '_template', 'tsconfig.json'));
+}
 
 const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK'];
 type G = {kind: string; key: string; f: number; msg: string};
@@ -44,6 +54,13 @@ for (let fr = 0; fr < TOTAL; fr++) {
 for (const i of check(2, 0, TOTAL)) out.push({kind: i.kind, key: i.key, f: i.f, msg: i.msg});
 
 // ---- report ----
+// Roblox-only rule first: a non-Roblox import fails the whole check.
+const robloxBad = robloxCheck(ctxVideoDir());
+if (robloxBad.length) {
+  console.log('ROBLOX GATE: FAIL (the kit is Roblox-only)');
+  for (const b of robloxBad) console.log('  - ' + b);
+  process.exit(1);
+}
 const waived = (g: G) => GATE_WAIVERS.some((w) => w.key === g.key && w.kind === g.kind);
 const groups = new Map<string, G[]>();
 for (const g of out) { const k = `${g.kind} ${g.key}`; if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(g); }

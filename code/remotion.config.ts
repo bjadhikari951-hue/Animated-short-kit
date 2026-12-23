@@ -3,6 +3,7 @@ import path from 'path';
 import webpack from 'webpack';
 // Mac: use the GPU (Metal). Other systems keep Remotion's default.
 if (process.platform === 'darwin') Config.setChromiumOpenGlRenderer('angle');
+
 // @story = src/videos/<VIDEO> (render.command sets VIDEO).
 // LIGHT: REMOTION_LOOK=lite (default) | full. "full" swaps engine/chars for engine/chars_full (face light + brush line weight).
 Config.overrideWebpackConfig((c) => {

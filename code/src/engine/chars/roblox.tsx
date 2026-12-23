@@ -13,7 +13,9 @@ import {RoundedBoxGeometry} from 'three-stdlib';
 
 // v5 (2026-11-29): character DATABASE — 9 characters (leo, kid, maya, sam, nina, dad, ollie, mom, mrsgreen) + 5 base expressions for everyone
 // (neutral, smile, scared, angry, sad). kid / dad / mom unchanged apart from the laugh/grin mouth outline fix.
-export type RWho = 'kid' | 'dad' | 'mom' | 'leo' | 'maya' | 'sam' | 'nina' | 'ollie' | 'mrsgreen' | 'icecream';
+// `(string & {})` keeps the built-in names in the autocomplete while allowing your own
+// characters from chars/custom.ts (they are merged into SPECS at load time).
+export type RWho = 'kid' | 'dad' | 'mom' | 'leo' | 'maya' | 'sam' | 'nina' | 'ollie' | 'mrsgreen' | 'icecream' | (string & {});
 export type RExpr = 'laugh' | 'smile' | 'grin' | 'wow' | 'neutral' | 'scared' | 'angry' | 'sad' | 'sleep' | 'blank' | 'worried' | 'trance';   // blank = no face (2026-11-29)   // sleep (2026-11-29): closed eyes
 export const RWHO: RWho[] = ['leo', 'kid', 'maya', 'sam', 'nina', 'dad', 'ollie', 'mom', 'mrsgreen', 'icecream'];
 export const REXPR_BASE: RExpr[] = ['neutral', 'smile', 'scared', 'angry', 'sad'];
@@ -273,7 +275,7 @@ function tuft(m: THREE.Material, r: number, len: number, p: [number, number, num
 }
 
 // ---------------------------------------------------------------- specs
-type Spec = {stud: number; legH: number; torsoH: number; torsoW: number; depth: number; arm: number; headW: number; headD: number; headH: number;
+export type Spec = {stud: number; legH: number; torsoH: number; torsoW: number; depth: number; arm: number; headW: number; headD: number; headH: number;
   skin: string; stepLen: number; face: FaceO; hair: HairSpec; lowH: number; hipSway: number; ankle?: number;
   head?: (h: HeadB) => void;   // extra hair pieces / hats / glasses
   build: (b: Builder) => void};
@@ -385,7 +387,7 @@ function glasses(hb: HeadB, col: string, r: number) {
 }
 
 
-const SPECS: Record<RWho, Spec> = {
+export const SPECS: Record<string, Spec> = {
   kid: {stud: 0.285, legH: 2.15, torsoH: 1.7, torsoW: 1.92, depth: 1.0, arm: 0.98, headW: 1.36, headD: 1.2, headH: 1.36, lowH: 0.26, hipSway: 1.1,
     skin: '#bf8a66', stepLen: 0.5, face: {freckles: true, brow: '#2a1a10'}, ankle: 0.3,
     hair: {color: '#3a2416', front: 0.5, side: 0.15, back: -0.45, thick: 0.1, clumps: 26, clumpAmp: 0.07, lift: 0.12, spikes: 7},
@@ -686,7 +688,8 @@ const SPECS: Record<RWho, Spec> = {
 export type Rig = ReturnType<typeof buildRoblox>;
 /** builds a fresh rig in metres (feet at y = 0, facing +z) */
 export function buildRoblox(who: RWho, expr: RExpr) {
-  const s = SPECS[who], k = s.stud, root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.scale.setScalar(k);
+  const s = SPECS[who]; if (!s) throw new Error(`Unknown character "${who}". Available: ${Object.keys(SPECS).join(', ')}`);
+  const k = s.stud, root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.scale.setScalar(k);
   const ankle = s.ankle ?? 0.27, hipDrop = 0.18, legLen = s.legH - hipDrop - ankle;
   const armLen = s.torsoH * 0.98, handL = s.torsoH * 0.24;
   const L: Lens = {upL: armLen * 0.5 - 0.45 * s.arm, foreL: 0, handL, T: legLen * 0.5, S: legLen * 0.5, ankle, hipDrop, shoeL: s.depth * 1.14};
@@ -991,7 +994,7 @@ function solveHands(rig: Rig, c: RobloxP) {
 }
 
 /** world position of a named point on a posed character: 'earL' | 'earR' | 'head' | 'handL' | 'handR' | 'palmL' | 'palmR' | 'chest' */
-const PROBES = new Map<RWho, Rig>();
+const PROBES = new Map<string, Rig>();
 export function robloxPoint(c: RobloxP, name: 'earL' | 'earR' | 'head' | 'handL' | 'handR' | 'palmL' | 'palmR' | 'chest', space: 'world' | 'local' = 'world'): V3 {
   let rig = PROBES.get(c.who); if (!rig) { rig = buildRoblox(c.who, 'blank'); PROBES.set(c.who, rig); }
   poseRoblox(rig, c);
@@ -1103,3 +1106,22 @@ export const Roblox: React.FC<{c: RobloxP}> = ({c}) => {
 
 /** height of the hip joint above the floor when sitting (metres) — put a chair seat about 0.05 below this */
 export function sitHeight(who: RWho) { const s = SPECS[who], a = s.ankle ?? 0.27; return ((s.legH - 0.18 - a) / 2 + a) * s.stud; }
+
+// Merge in the user's characters from chars/custom.ts. A custom character can copy a
+// built-in one (`base`) and override only what it wants; otherwise it must be a full Spec.
+import {CUSTOM} from './custom';
+import {buildOutfit, headExtras} from './wardrobe';
+for (const k of Object.keys(CUSTOM)) {
+  const c = CUSTOM[k];
+  const base = c.base ? SPECS[c.base] : undefined;
+  if (!base) throw new Error(`custom character "${k}" must copy a built-in character (set base: 'kid', 'dad', 'mom', 'maya', ...)`);
+  SPECS[k] = {
+    ...base, ...c.spec,
+    build: (b) => buildOutfit(b, c.outfit),
+    head: (h) => headExtras(h, c.outfit),
+  } as Spec;
+}
+
+// ---- exports for the wardrobe builder (chars/wardrobe.ts) ----
+export {mesh, rb, mat, fab, decal, loft, capsRings, dressLimbs, cached, paint, fit};
+export type {Builder, Dress, Ring, HeadB};

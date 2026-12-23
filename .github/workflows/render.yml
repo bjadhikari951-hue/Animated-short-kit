@@ -37,6 +37,14 @@ on:
           - render    # checks + full video
           - still     # checks + one frame (fast look check)
           - gates     # checks only
+      quality:
+        description: "Render quality"
+        required: true
+        default: "full"
+        type: choice
+        options:
+          - full      # complete look (ink, AO, bloom, depth of field) - slow
+          - draft     # skips ink/AO/bloom/DOF/grain - much faster, for checking a film
 
 permissions:
   contents: read
@@ -92,10 +100,15 @@ jobs:
           if [ "${{ inputs.size }}" = "full" ]; then COMP=Video; SUF=full; else COMP=Preview; SUF=preview; fi
           V=$(cat "src/videos/${VIDEO}/VERSION" 2>/dev/null || echo v1)
           mkdir -p out
-          F="out/${VIDEO}_${V}_${LOOK}_${SUF}.mp4"
-          echo "Rendering $F (composition $COMP, look $LOOK)..."
-          REMOTION_LOOK="$LOOK" npx remotion render src/index.ts "$COMP" "$F" \
-            --codec h264 --crf 18 --timeout=240000 --concurrency=4
+          Q="${{ inputs.quality }}"
+          F="out/${VIDEO}_${V}_${LOOK}_${SUF}_${Q}.mp4"
+          echo "Rendering $F (composition $COMP, look $LOOK, quality $Q)..."
+          ARGS=(--codec h264 --crf 18 --timeout=240000 --concurrency=4)
+          if [ "$Q" = "draft" ]; then
+            echo "DRAFT: skipping ink / ambient occlusion / bloom / depth of field / grain (much faster)"
+            ARGS+=(--props '{"exp":"noink+ao=0+nobloom+nolens+nonoise"}')
+          fi
+          REMOTION_LOOK="$LOOK" npx remotion render src/index.ts "$COMP" "$F" "${ARGS[@]}"
           ls -lh out/
 
       - name: Upload result
