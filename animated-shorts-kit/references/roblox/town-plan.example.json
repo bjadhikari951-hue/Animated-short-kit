@@ -1,0 +1,15 @@
+{
+  "video": "06_town_day",
+  "note": "A day in the town. Every shot reuses a town-map setup, so the same places can come back in any other video.",
+  "props": {},
+  "shots": [
+    {"name": "meet",  "at": 0.0,  "setup": "wide_meet",  "why": "two friends meet on the sidewalk"},
+    {"name": "alone", "at": 8.5,  "setup": "wide_alone", "why": "one of them is left alone"},
+    {"name": "tree",  "at": 16.0, "setup": "push_tree",  "why": "the Name Tree"},
+    {"name": "talk",  "at": 24.0, "setup": "close_talk", "why": "a whispered secret under the lamp"},
+    {"name": "shops", "at": 32.0, "setup": "shop_front", "why": "across the road, the shop row"},
+    {"name": "door",  "at": 40.0, "setup": "door_step",  "why": "a doorstep goodbye"},
+    {"name": "bus",   "at": 48.0, "setup": "bus_wait",   "why": "waiting for a bus that never comes"},
+    {"name": "leave", "at": 56.0, "setup": "walk_past",  "why": "he walks off west, down the whole street"}
+  ]
+}
