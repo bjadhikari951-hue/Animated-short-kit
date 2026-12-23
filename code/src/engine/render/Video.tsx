@@ -56,7 +56,7 @@ const Lights: React.FC<{f: number; extra: string[]; at: THREE.Vector3}> = ({f, e
   if (IN) { L.sunI *= IN.sun; L.hemiI *= IN.sky; L.ambI *= IN.amb; L.rimI *= IN.rim; }
   // PREMIUM shadows: the light sits P.shadow.dist m away along the sun direction and its shadow camera covers +-extent m, so
   // off-screen buildings / awnings / cars throw their shadows into the frame (v4: dist 0 = 13 m, +-11 m)
-  const SH = P.shadow.extent, SM = P.shadow.mapSize;
+  const SH = P.shadow.extent, SM = XV('sms', P.shadow.mapSize);   // sms= draft: 4096 -> 1024 shadow map (huge win on software GL)
   const sunD = sunOffset(L.sunOff, sw); PREM.premSunDir.value.copy(sunD).normalize();
   const sd = PREM.premSunDir.value, sunP: V3 = P.shadow.dist > 0 ? [ox + sd.x * P.shadow.dist, sd.y * P.shadow.dist, oz + sd.z * P.shadow.dist] : [ox + sunD.x, sunD.y, oz + sunD.z];
   const sun = mix(L.sun, '#6d86e8', k), amb = mix(L.amb, '#4a62c8', k);
@@ -144,12 +144,13 @@ const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<ty
   if (fx.cv && LOOK_COLOUR) fx.cv.set(LOOK_COLOUR[tod]);
   if (X('nograde')) fx.grade.amount = 0; if (X('nolens')) fx.lens.cInf = 0; if (X('nonoise')) fx.noise.blendMode.opacity.value = 0; if (X('nobloom')) fx.bloom.intensity = 0;
   useEffect(() => () => { fx.ink.dispose(); fx.lens.dispose(); fx.ao.dispose(); }, [fx]);
+  const aoOn = XV('ao', P.ao.strength) * (PO?.ao ?? 1) > 0;   // draft: skip the AO pass entirely (not just zero it)
   return useMemo(() => (
-    <EffectComposer multisampling={4}>
-      <primitive object={fx.ao} dispose={null} /><primitive object={fx.bloom} dispose={null} />{!X('noink') && (PO?.ink ?? true) && <primitive object={fx.ink} dispose={null} />}
-      <primitive object={fx.lens.pre} dispose={null} /><primitive object={fx.lens.main} dispose={null} />
-      {!X('notone') && <primitive object={fx.tone} dispose={null} />}{fx.cv && !X('nocolour') && <primitive object={fx.cv} dispose={null} />}<primitive object={fx.grade} dispose={null} /><primitive object={fx.noise} dispose={null} />
-    </EffectComposer>), [fx, PO]);
+    <EffectComposer multisampling={XV('msaa', 4)}>   {/* msaa=0 draft: 4x MSAA is very expensive in software GL */}
+      {aoOn && <primitive object={fx.ao} dispose={null} />}{!X('nobloom') && <primitive object={fx.bloom} dispose={null} />}{!X('noink') && (PO?.ink ?? true) && <primitive object={fx.ink} dispose={null} />}
+      {!X('nolens') && <><primitive object={fx.lens.pre} dispose={null} /><primitive object={fx.lens.main} dispose={null} /></>}
+      {!X('notone') && <primitive object={fx.tone} dispose={null} />}{fx.cv && !X('nocolour') && <primitive object={fx.cv} dispose={null} />}<primitive object={fx.grade} dispose={null} />{!X('nonoise') && <primitive object={fx.noise} dispose={null} />}
+    </EffectComposer>), [fx, PO, aoOn]);
 };
 
 // ---------- captions (matched to Ricks Clips: 1-3 words, lowercase, white heavy + black outline, ~74px@1080 ascender 54px, centre 70 % height, hard swap) ----------

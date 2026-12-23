@@ -64,13 +64,20 @@ git push -u origin main
    - **size**: `preview` (540×960, fast) or `full` (1080×1920, slow)
    - **job**: `still` (one frame — fastest way to check the look),
      `render` (whole video), or `gates` (checks only)
+   - **quality**: `full` (ink, AO, bloom, depth of field, grain) or
+     `draft` (all of that switched off, 1024 shadow map, no MSAA — usually
+     3-5× faster per frame). Use `draft` while you are still checking a film.
+   - **chunks**: how many parallel runners split the video. `4` is a good
+     default; the wall clock is roughly divided by that number. `1` renders
+     everything in one job (slowest).
 3. Press **Run workflow** and wait for the green checkmark.
 
 **Option B — from Termux:**
 
 ```bash
-./render-cloud.sh 03_roblox_10s lite preview still   # quick frame check
-./render-cloud.sh 03_roblox_10s lite preview render   # full preview video
+./render-cloud.sh 03_roblox_10s lite preview still          # quick frame check
+./render-cloud.sh 03_roblox_10s lite preview render          # full preview video
+./render-cloud.sh 09_willow_creek lite full render draft 4   # fast full-HD feature
 ```
 
 ## Step 4 — Download your video
@@ -83,6 +90,13 @@ git push -u origin main
 
 - **Start with `still`**, then `render` at preview size, then full HD.
   Full HD (1080×1920) takes much longer than preview.
+- **Speed, biggest first:** `chunks` (parallel runners) → `quality: draft`
+  (cheaper frames) → `size: preview` (4× fewer pixels). A 3-minute full-HD
+  film that would take ~11 h in one job lands around 30-60 min with
+  `chunks=4` + `draft`.
+- Rendering happens on GitHub's free 4-core Linux runners with **no GPU**, so
+  Chrome draws every frame in software. That is why the shadow map size and
+  MSAA matter so much in `draft`.
 - If a run fails at the **gates** step, the kit found a real problem
   (character clipping through something, camera inside geometry, etc.) —
   open the log to see which gate failed.

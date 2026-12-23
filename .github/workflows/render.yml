@@ -1,19 +1,26 @@
 name: Render Short
 
-# Renders the animated-shorts-kit on GitHub's Linux runners (free).
-# Trigger it from the repo's Actions tab -> "Render Short" -> Run workflow,
-# or from a terminal with ./render-cloud.sh (needs the gh CLI).
+# Renders the animated-shorts-kit on GitHub's Linux runners.
+# Trigger it from the repo's Actions tab -> "Render Short" -> Run workflow.
+#
+# SPEED (two independent levers):
+#   chunks: the video is cut into N frame ranges that render at the same time on
+#           N runners, then joined. Wall clock is roughly divided by N.
+#   quality: draft -> skips ink / ambient occlusion / bloom / depth of field / grain,
+#           drops the shadow map 4096 -> 1024 and turns off 4x MSAA. On GitHub's
+#           software-GL runners that alone is usually 3-5x faster per frame.
+#   size: preview (540x960) is 4x fewer pixels than full (1080x1920).
 
 on:
   workflow_dispatch:
     inputs:
       video:
-        description: "Video folder in code/src/videos/ (e.g. 03_roblox_10s, or your own 05_my_story)"
+        description: "Video folder in code/src/videos/ (e.g. 09_willow_creek)"
         required: true
         default: "03_roblox_10s"
         type: string
       look:
-        description: "Light (Ricks Clips only - Roblox videos use their own light)"
+        description: "Light tier (Roblox videos use their own light; this only affects Ricks Clips)"
         required: true
         default: "lite"
         type: choice
@@ -43,21 +50,35 @@ on:
         default: "full"
         type: choice
         options:
-          - full      # complete look (ink, AO, bloom, depth of field) - slow
-          - draft     # skips ink/AO/bloom/DOF/grain - much faster, for checking a film
+          - full      # complete look (ink, AO, bloom, DOF, grain) - slow
+          - draft     # no ink/AO/bloom/DOF/grain, 1024 shadow map, no MSAA - much faster
+      chunks:
+        description: "Parallel jobs (video is split into N parts, then joined)"
+        required: true
+        default: "4"
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "4"
+          - "6"
+          - "8"
 
 permissions:
   contents: read
 
+env:
+  VIDEO: ${{ inputs.video }}
+
 jobs:
-  render:
+  # ---------- setup: dependencies, quality gates, frame count ----------
+  prep:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
     defaults:
       run:
         working-directory: code
-    env:
-      VIDEO: ${{ inputs.video }}
+    outputs:
+      total: ${{ steps.total.outputs.total }}
     steps:
       - uses: actions/checkout@v4
 
@@ -65,6 +86,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: code/package-lock.json
 
       - name: Install system tools (ffmpeg, python3, browser libs)
         run: |
@@ -76,7 +99,7 @@ jobs:
             libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libatspi2.0-0t64
 
       - name: Install JS dependencies
-        run: npm install
+        run: npm install --include=dev
 
       - name: Download the render browser (Chrome Headless Shell)
         run: npx remotion browser ensure
@@ -91,28 +114,149 @@ jobs:
           npx remotion still src/index.ts Preview "out/still_${VIDEO}.png" --frame=60
           ls -lh out/
 
-      - name: Render video
-        if: inputs.job == 'render'
+      - name: Count frames
+        id: total
         run: |
-          set -e
-          # Roblox videos have their own light - the look choice only applies to Ricks Clips
+          T=$(npx tsx --tsconfig "src/videos/${VIDEO}/tsconfig.json" src/engine/tools/total.ts 2>/dev/null | tail -1)
+          echo "total frames: $T"
+          if [ -z "$T" ]; then echo "could not read the frame count"; exit 1; fi
+          echo "total=$T" >> "$GITHUB_OUTPUT"
+
+      - name: Upload still
+        if: inputs.job == 'still'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-video
+          path: code/out/
+          if-no-files-found: error
+          retention-days: 30
+
+  # ---------- render: one matrix job per chunk ----------
+  chunk:
+    needs: prep
+    if: inputs.job == 'render'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: code
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      INDEX: ${{ matrix.index }}
+      CHUNKS: ${{ inputs.chunks }}
+      TOTAL: ${{ needs.prep.outputs.total }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: code/package-lock.json
+
+      - name: Install JS dependencies
+        run: npm install --include=dev
+
+      - name: Download the render browser (Chrome Headless Shell)
+        run: npx remotion browser ensure
+
+      - name: Render chunk
+        run: |
+          if [ -z "$TOTAL" ]; then echo "no frame count from the prep job"; exit 1; fi
+          if [ "$INDEX" -ge "$CHUNKS" ]; then echo "chunk $INDEX skipped (only $CHUNKS chunks)"; exit 0; fi
+          # Roblox videos carry their own light - the look choice only applies to Ricks Clips
           if [[ "$VIDEO" == *roblox* ]]; then LOOK=lite; else LOOK="${{ inputs.look }}"; fi
           if [ "${{ inputs.size }}" = "full" ]; then COMP=Video; SUF=full; else COMP=Preview; SUF=preview; fi
-          V=$(cat "src/videos/${VIDEO}/VERSION" 2>/dev/null || echo v1)
+          S=$(( TOTAL * INDEX / CHUNKS ))
+          E=$(( TOTAL * (INDEX + 1) / CHUNKS - 1 ))
+          echo "chunk $INDEX/$CHUNKS -> frames $S-$E ($COMP, $SUF, quality=${{ inputs.quality }})"
           mkdir -p out
-          Q="${{ inputs.quality }}"
-          F="out/${VIDEO}_${V}_${LOOK}_${SUF}_${Q}.mp4"
-          echo "Rendering $F (composition $COMP, look $LOOK, quality $Q)..."
-          ARGS=(--codec h264 --crf 18 --timeout=240000 --concurrency=4)
-          if [ "$Q" = "draft" ]; then
-            echo "DRAFT: skipping ink / ambient occlusion / bloom / depth of field / grain (much faster)"
-            ARGS+=(--props '{"exp":"noink+ao=0+nobloom+nolens+nonoise"}')
+          ARGS=(--codec h264 --crf 18 --timeout=240000 --concurrency=4 --muted --frames="$S-$E")
+          if [ "${{ inputs.quality }}" = "draft" ]; then
+            echo "DRAFT: skipping ink / AO / bloom / DOF / grain, shadow map 1024, MSAA off"
+            ARGS+=(--props '{"exp":"noink+ao=0+nobloom+nolens+nonoise+sms=1024+msaa=0+cookie=0+macro=0+ground=0"}')
           fi
-          REMOTION_LOOK="$LOOK" npx remotion render src/index.ts "$COMP" "$F" "${ARGS[@]}"
+          REMOTION_LOOK="$LOOK" npx remotion render src/index.ts "$COMP" "out/part_${SUF}_${INDEX}.mp4" "${ARGS[@]}"
           ls -lh out/
 
+      - name: Upload chunk
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.index }}
+          path: code/out/part_*.mp4
+          if-no-files-found: warn
+          retention-days: 30
+
+  # ---------- join: concatenate the chunks and add the soundtrack ----------
+  join:
+    needs: chunk
+    if: inputs.job == 'render'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: code
+    env:
+      CHUNKS: ${{ inputs.chunks }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: parts
+          merge-multiple: true
+
+      - name: Join chunks and mix the audio
+        run: |
+          set -e
+          if [[ "$VIDEO" == *roblox* ]]; then LOOK=lite; else LOOK="${{ inputs.look }}"; fi
+          if [ "${{ inputs.size }}" = "full" ]; then SUF=full; else SUF=preview; fi
+          V=$(cat "src/videos/${VIDEO}/VERSION" 2>/dev/null || echo v1)
+          Q="${{ inputs.quality }}"
+          F="out/${VIDEO}_${V}_${LOOK}_${SUF}_${Q}.mp4"
+          mkdir -p out
+          ls -lh parts/
+          : > parts/list.txt
+          for i in $(seq 0 $(( CHUNKS - 1 ))); do
+            P="parts/part_${SUF}_${i}.mp4"
+            if [ ! -f "$P" ]; then echo "MISSING chunk $i ($P)"; exit 1; fi
+            echo "file '$PWD/$P'" >> parts/list.txt
+          done
+          cat parts/list.txt
+          AF="public/${VIDEO}/voice.mp3"
+          BF="public/${VIDEO}/bed.mp3"
+          if [ -f "$AF" ] && [ -f "$BF" ]; then
+            echo "mixing voice + bed"
+            ffmpeg -y -f concat -safe 0 -i parts/list.txt -i "$AF" -i "$BF" \
+              -filter_complex "[1:a][2:a]amix=inputs=2:duration=first:normalize=0[a]" \
+              -map 0:v -map "[a]" \
+              -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p \
+              -c:a aac -b:a 192k -ar 48000 -movflags +faststart "$F"
+          elif [ -f "$AF" ]; then
+            echo "voice only"
+            ffmpeg -y -f concat -safe 0 -i parts/list.txt -i "$AF" \
+              -map 0:v -map 1:a \
+              -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p \
+              -c:a aac -b:a 192k -ar 48000 -movflags +faststart "$F"
+          else
+            echo "no voice track - video only"
+            ffmpeg -y -f concat -safe 0 -i parts/list.txt \
+              -map 0:v -an \
+              -c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p "$F"
+          fi
+          ls -lh out/
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 "$F"
+
       - name: Upload result
-        if: inputs.job != 'gates'
         uses: actions/upload-artifact@v4
         with:
           name: rendered-video

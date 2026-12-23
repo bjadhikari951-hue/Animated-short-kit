@@ -29,7 +29,7 @@ elif [ "$JOB" = render ]; then
   PARGS=(--codec h264 --crf 18 --timeout=240000 --concurrency=1)
   if [ "$QUALITY" = "draft" ]; then
     echo "DRAFT: skipping ink / ambient occlusion / bloom / depth of field / grain"
-    PARGS+=(--props '{"exp":"noink+ao=0+nobloom+nolens+nonoise"}')
+    PARGS+=(--props '{"exp":"noink+ao=0+nobloom+nolens+nonoise+sms=1024+msaa=0+cookie=0+macro=0+ground=0"}')
   fi
   REMOTION_LOOK="$LOOK" npx remotion render src/index.ts "$COMP" "$F" "${PARGS[@]}"
 fi
