@@ -1,0 +1,3 @@
+[rule] In this town, if the ice-cream truck sings at night, stay inside.
+[price] One foot on the street, and it follows you home.
+[follow] Ding-a-ling, right behind you, all the way to your door.
