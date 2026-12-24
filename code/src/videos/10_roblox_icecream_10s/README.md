@@ -7,7 +7,7 @@ bright readable faces at night, saturated colours, fast hard cuts, exaggerated e
 
 | Shot | Time | Narration | Picture |
 |---|---|---|---|
-| `rule` | 0.0–3.8 s | In this town, if the ice-cream truck sings at night, stay inside. | Truck face/headlights creep down the lamplit street toward camera, then pull back to reveal the town; song notes above the truck |
+| `rule` | 0.0–3.8 s | In this town, if the ice-cream truck sings at night, stay inside. | Wide down-street push-in: truck face/headlights creep toward camera down the lamplit street; song notes above the truck (v2: replaced the v1 extreme close-up, which was inside the truck's blur by frame 60) |
 | `price` | 3.8–6.8 s | One foot on the street, and it follows you home. | Samir ('kid') steps off the curb toward the road; his expression turns scared as the truck starts rolling behind him |
 | `follow` | 6.8–10 s | Ding-a-ling, right behind you, all the way to your door. | The truck crawls behind Samir along the curb, homeward, notes trailing |
 

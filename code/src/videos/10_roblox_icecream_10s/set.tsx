@@ -28,7 +28,7 @@ export const SetBefore: React.FC<P> = ({f, cam}) => {
   const n = shotAt(f).name, t = f / 30;
   const tr = TRUCK(f);
   const notesOn = n === 'rule' ? 0.65 : n === 'price' ? sm((t - 4.6) / 0.8) : 1;
-  const headI = n === 'rule' ? 4 : n === 'price' ? 2.5 + 4 * sm((t - 5.2) / 0.8) : 4.5;
+  const headI = n === 'rule' ? 3 : n === 'price' ? 2.5 + 4 * sm((t - 5.2) / 0.8) : 4.5;
   return (<>
     <Suburb night />
     <IceCreamTruck t={{p: tr.p, ry: tr.ry, lights: 1, wheelRot: tr.roll, doors: 0, inner: 0}} />
