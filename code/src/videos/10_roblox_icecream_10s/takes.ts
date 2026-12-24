@@ -8,7 +8,7 @@ export const TAKES: Take[] = [
     K(R.rule, ['pos:32,1.5,10.6,3.0'], 'WS', -92, 7, 40, {push: 1.12}),
   ]},
   {name: 'price', why: 'PRICE close: Samir\'s foot crosses the curb onto the street; the truck\'s headlights find him behind/right of frame', keys: [
-    K(R.price, ['pos:0,0.72,7.9,0.85'], 'MS', -55, 4, 42, {push: 1.14}),
+    K(R.price, ['pos:0,0.72,7.9,0.85'], 'MS', -55, 4, 42, {push: 1.08}),
   ]},
   {name: 'follow', why: 'PRICE continues: locked down-street shot — Samir walks homeward toward camera-left while the truck crawls behind him, notes trailing', keys: [
     K(R.follow, ['pos:-1.2,1.0,8.6,1.55'], 'MS', -62, 5, 42, {push: 1.05}),
